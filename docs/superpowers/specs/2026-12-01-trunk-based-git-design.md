@@ -1,7 +1,7 @@
 # Trunk-Based Git Workflow — Design
 
 Date: 2026-12-01
-Status: awaiting maintainer approval
+Status: approved by maintainer (2026-12-01)
 
 ## Intent & why
 
