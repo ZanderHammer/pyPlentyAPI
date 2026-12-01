@@ -48,9 +48,11 @@ prerelease entry with artifacts, replacing all Codeberg API usage.
 
 ### CI layout after migration (all under `.github/workflows/`)
 
-- `ci.yml` — **new**: `uv run pytest` on every push to `main` and every PR
-  targeting `main`. Slim; tests only, matching what the release pipelines
-  run today.
+- `ci.yml` — **new**: `uv run pytest` on every PR targeting `main`
+  (`pull_request` trigger only — a push trigger would be redundant once
+  `main` is protected and everything lands via PR). Single job `test`,
+  which becomes the required status check. Slim; tests only, matching
+  what the release pipelines run today.
 - `prerelease.yml` — **ported** from `.forgejo/workflows/prerelease.yml`:
   on `workflow_dispatch` only, run tests, compute the next PATCH version
   (`cz bump --dry-run --increment PATCH`, skip on `NO_COMMITS_TO_BUMP`),
@@ -70,7 +72,7 @@ prerelease entry with artifacts, replacing all Codeberg API usage.
    creates the `vX.Y.Z` tag (`tag_format = "v$version"`).
 2. `git push origin main`, then `git push origin vX.Y.Z`.
 3. The tag push triggers `release.yml` → tests, PyPI, GitHub release.
-4. Plain `main` pushes (no tag) trigger only `ci.yml`. Dev builds are
+4. Tests gate changes on the PR, not on `main` pushes. Dev builds are
    published by manually dispatching the Pre-release workflow (Actions
    UI or `gh workflow run`).
 
@@ -87,20 +89,32 @@ integration branch. `main` should stay releasable at all times.
 2. Commit the CI rework on the rebased branch: prerelease port to
    `.github/`, release tag trigger, new `ci.yml`, delete `.forgejo/`,
    and the updated branch policy in `.claude/CLAUDE.md`.
-3. Fast-forward `main` and push **once** — only now, so the old
-   main-push release workflow never fires on migrated history.
-4. Delete `staging` (local + origin) and the already-merged local
+3. Push the rebased branch to origin and open a PR into `main` — the
+   migration lands the way all future changes will land. Its tip already
+   contains the reworked workflows, and push events evaluate the workflow
+   files of the pushed commit, so merging cannot fire the old main-push
+   release workflow.
+4. The new `ci.yml` runs on the PR; merge once green.
+5. Protect `main` via `gh api` (settings below).
+6. Delete `staging` (local + origin) and the already-merged local
    `feature/*`, `refactor/*` branches; sync local `main`.
-5. Re-point `v0.5.0` at the rebased bump commit (force-push the tag),
+7. Re-point `v0.5.0` at the rebased bump commit (force-push the tag),
    delete the orphaned `v0.5.1.dev15` tag (local + origin; its PyPI build
    stays, dev builds are ephemeral), push `v0.5.0` → first tag-based
    release publishes 0.5.0.
 
-### Manual step outside the repo
+### Branch protection on `main` (applied via `gh api`)
 
-GitHub branch protection on `main` must allow direct pushes (trunk-based
-solo flow) and not block tag pushes. To be adjusted by the maintainer in
-repo settings (or via `gh api`) right before the migration push.
+`gh` is authenticated as ZanderHammer with ADMIN on the public repo, so
+protection is set as part of the migration, not a manual step:
+
+- require the `test` status check (from `ci.yml`) before merging
+- **no** required approvals — solo project; GitHub does not count
+  self-approvals, so an approval requirement would deadlock merges
+- block force pushes, and enforce the rules for admins
+- no push restrictions (the PR requirement covers access)
+
+Tag pushes are unaffected by branch protection.
 
 ## Constraints
 
