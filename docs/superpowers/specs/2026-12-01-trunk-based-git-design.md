@@ -16,8 +16,9 @@ rebase, releases cut by pushing a `v*` tag.
 - `main` is the only long-lived branch; feature/refactor branches are
   short-lived, rebased onto `main`, and merged directly into `main`.
 - Releases are cut by pushing a `v*` tag (created by `cz bump`).
-- Dev pre-releases (`0.x.y.devN`) keep being published to PyPI on every
-  `main` push — ported from Codeberg Actions to GitHub Actions.
+- Dev pre-releases (`0.x.y.devN`) remain available — ported from Codeberg
+  Actions to GitHub Actions — but are published **only on manual trigger**
+  (`workflow_dispatch`), never automatically on `main` pushes.
 - No work is lost: the 32 commits currently only on `staging`
   (Orders Phase 4, version 0.5.0) land on `main`.
 
@@ -38,7 +39,8 @@ commits (release-workflow port, link updates) touch disjoint files, so the
 rebase is expected to be conflict-free.
 
 **Dev pre-releases:** drop them (rejected — maintainer wants to keep them)
-vs. port to GitHub Actions (chosen): trigger on push to `main`, keep the
+vs. port to GitHub Actions (chosen): trigger **manually** via
+`workflow_dispatch` (Actions UI or `gh workflow run`), keep the
 `.devN`-suffix scheme and the PATCH cap, publish to PyPI + a GitHub
 prerelease entry with artifacts, replacing all Codeberg API usage.
 
@@ -50,7 +52,7 @@ prerelease entry with artifacts, replacing all Codeberg API usage.
   targeting `main`. Slim; tests only, matching what the release pipelines
   run today.
 - `prerelease.yml` — **ported** from `.forgejo/workflows/prerelease.yml`:
-  on push to `main`, run tests, compute the next PATCH version
+  on `workflow_dispatch` only, run tests, compute the next PATCH version
   (`cz bump --dry-run --increment PATCH`, skip on `NO_COMMITS_TO_BUMP`),
   set ephemeral `X.devN` version (N = run number), build, publish to PyPI,
   create a GitHub **prerelease** (`softprops/action-gh-release@v2`,
@@ -68,7 +70,9 @@ prerelease entry with artifacts, replacing all Codeberg API usage.
    creates the `vX.Y.Z` tag (`tag_format = "v$version"`).
 2. `git push origin main`, then `git push origin vX.Y.Z`.
 3. The tag push triggers `release.yml` → tests, PyPI, GitHub release.
-4. Plain `main` pushes (no tag) trigger only `ci.yml` + `prerelease.yml`.
+4. Plain `main` pushes (no tag) trigger only `ci.yml`. Dev builds are
+   published by manually dispatching the Pre-release workflow (Actions
+   UI or `gh workflow run`).
 
 ### Branch policy (replaces the `staging` rule in `.claude/CLAUDE.md`)
 
@@ -78,15 +82,16 @@ integration branch. `main` should stay releasable at all times.
 
 ### One-time migration, in order
 
-1. Rebase `staging` onto `origin/main`; fast-forward `main`; **single
-   push** of `main` *after* all CI changes below are committed, so the
-   old main-push release workflow never fires on migrated history.
-2. Commit the CI rework (prerelease port, release tag trigger, new
-   `ci.yml`, delete `.forgejo/`) as `ci:`/`chore:` commits on the rebased
-   branch — before the push in step 1.
-3. Delete `staging` (local + origin) and the already-merged local
+1. Rebase `staging` onto `origin/main` (expected conflict-free — disjoint
+   files; verify the result).
+2. Commit the CI rework on the rebased branch: prerelease port to
+   `.github/`, release tag trigger, new `ci.yml`, delete `.forgejo/`,
+   and the updated branch policy in `.claude/CLAUDE.md`.
+3. Fast-forward `main` and push **once** — only now, so the old
+   main-push release workflow never fires on migrated history.
+4. Delete `staging` (local + origin) and the already-merged local
    `feature/*`, `refactor/*` branches; sync local `main`.
-4. Re-point `v0.5.0` at the rebased bump commit (force-push the tag),
+5. Re-point `v0.5.0` at the rebased bump commit (force-push the tag),
    delete the orphaned `v0.5.1.dev15` tag (local + origin; its PyPI build
    stays, dev builds are ephemeral), push `v0.5.0` → first tag-based
    release publishes 0.5.0.
