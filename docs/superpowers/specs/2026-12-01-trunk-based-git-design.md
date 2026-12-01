@@ -19,8 +19,11 @@ rebase, releases cut by pushing a `v*` tag.
 - Dev pre-releases (`0.x.y.devN`) remain available — ported from Codeberg
   Actions to GitHub Actions — but are published **only on manual trigger**
   (`workflow_dispatch`), never automatically on `main` pushes.
-- No work is lost: the 32 commits currently only on `staging`
-  (Orders Phase 4, version 0.5.0) land on `main`.
+- No work is lost: the commits currently only on `staging` — the
+  deprecated-endpoint removals, the 0.5.0 bump, the prerelease-CI commits,
+  and the migration design docs — land on `main`. (Orders Phase 4 itself
+  already merged to `main` via PR #8; the 32-commit figure from the first
+  draft compared against a stale *local* `main`.)
 
 ## Non-goals
 
@@ -31,12 +34,13 @@ rebase, releases cut by pushing a `v*` tag.
 ## Approaches considered
 
 **One-time reconciliation of `staging` → `main`:**
-rebase the 32 `staging` commits onto `origin/main` (chosen) vs. one final
-merge commit. Rebase gives the linear history the new workflow promises and
-the only cost is re-pointing the `v0.5.0` tag — it was never released from
-`main` (PyPI's latest is 0.4.0), so retagging is safe. The `main`-only
-commits (release-workflow port, link updates) touch disjoint files, so the
-rebase is expected to be conflict-free.
+rebase the ~10 `staging`-only commits onto `origin/main` (chosen) vs. one
+final merge commit. Rebase gives the linear history the new workflow
+promises and the only cost is re-pointing the `v0.5.0` tag — it was never
+released from `main` (PyPI's latest is 0.4.0), so retagging is safe. The
+`main`-only commits touch different hunks of `pyproject.toml` (URL lines
+vs. version/commitizen lines) and otherwise disjoint files, so the rebase
+is expected to be conflict-free.
 
 **Dev pre-releases:** drop them (rejected — maintainer wants to keep them)
 vs. port to GitHub Actions (chosen): trigger **manually** via
