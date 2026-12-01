@@ -2,8 +2,8 @@ name: Release
 
 on:
   push:
-    branches:
-      - main
+    tags:
+      - "v*"
 
 jobs:
   release:
@@ -25,12 +25,21 @@ jobs:
       - name: Run tests
         run: uv run pytest
 
-      - name: Extract version
+      - name: Extract version from tag
         id: version
         run: |
-          VERSION=$(grep '^version' pyproject.toml | head -1 | cut -d'"' -f2)
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "tag=v$VERSION" >> $GITHUB_OUTPUT
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Assert tag matches pyproject version
+        run: |
+          PYPROJECT=$(grep '^version' pyproject.toml | head -1 | cut -d'"' -f2)
+          if [ "$PYPROJECT" != "${{ steps.version.outputs.version }}" ]; then
+            echo "Tag ${{ steps.version.outputs.tag }} does not match pyproject version $PYPROJECT -- refusing to release." >&2
+            exit 1
+          fi
 
       - name: Check for existing release
         id: release
