@@ -1,12 +1,10 @@
 name: Pre-release
 
 on:
-  push:
-    branches:
-      - staging
+  workflow_dispatch:
 
 concurrency:
-  group: prerelease-staging
+  group: prerelease
   cancel-in-progress: true
 
 jobs:
@@ -16,7 +14,7 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -90,48 +88,12 @@ jobs:
           UV_PUBLISH_TOKEN: ${{ secrets.PYPI_TOKEN }}
         run: uv publish
 
-      - name: Create Codeberg pre-release and upload artifacts
+      - name: Create GitHub pre-release and upload artifacts
         if: steps.next.outputs.skip == 'false'
-        env:
-          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
-        run: |
-          set -e
-          REPO="${{ github.repository }}"
-          TAG="v${{ steps.next.outputs.version }}"
-
-          echo "Automated pre-release build from staging (commit ${{ github.sha }})." > release_body.md
-
-          python3 - "$TAG" "${{ github.sha }}" <<'EOF' > release_payload.json
-          import json
-          import sys
-
-          tag, sha = sys.argv[1], sys.argv[2]
-          body = open("release_body.md").read()
-          print(json.dumps({
-              "tag_name": tag,
-              "target_commitish": sha,
-              "name": tag,
-              "body": body,
-              "draft": False,
-              "prerelease": True,
-          }))
-          EOF
-
-          curl -X POST \
-            -H "Authorization: token $GITEA_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data-binary @release_payload.json \
-            "https://codeberg.org/api/v1/repos/$REPO/releases"
-
-          RELEASE_ID=$(curl -s \
-            -H "Authorization: token $GITEA_TOKEN" \
-            "https://codeberg.org/api/v1/repos/$REPO/releases/tags/$TAG" \
-            | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
-
-          for file in dist/*; do
-            [ -f "$file" ] || continue
-            curl -X POST \
-              -H "Authorization: token $GITEA_TOKEN" \
-              -F "attachment=@$file" \
-              "https://codeberg.org/api/v1/repos/$REPO/releases/$RELEASE_ID/assets"
-          done
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.next.outputs.version }}
+          name: v${{ steps.next.outputs.version }}
+          body: "Automated dev pre-release (commit ${{ github.sha }})."
+          prerelease: true
+          files: dist/*
